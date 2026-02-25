@@ -66,6 +66,10 @@ canvas{display:block;}
 #mst{font-family:'Cinzel',serif;font-size:.75rem;background:var(--panel);border:1px solid var(--pb);color:var(--parchment-dark);padding:5px 14px;cursor:pointer;border-radius:2px;transition:all .2s;}
 #mst:hover{border-color:var(--gold);color:var(--gold);}
 ::-webkit-scrollbar{width:4px;}::-webkit-scrollbar-track{background:var(--panel);}::-webkit-scrollbar-thumb{background:var(--pb);border-radius:2px;}
+.mine-target{animation:mine-pulse .4s ease infinite alternate;}
+@keyframes mine-pulse{from{opacity:1}to{opacity:.5}}
+#wave-payout{position:absolute;top:60px;left:50%;transform:translateX(-50%);background:rgba(8,6,0,.92);border:1px solid var(--gold-dark);border-radius:4px;padding:6px 16px;font-family:'Cinzel',serif;font-size:.8rem;color:var(--gold);pointer-events:none;opacity:0;transition:opacity .4s;z-index:40;}
+#wave-payout.show{opacity:1;}
 </style>
 </head>
 <body>
@@ -80,11 +84,14 @@ canvas{display:block;}
 </div>
 <div id="hdr" style="display:none">
   <h1>⚔ Realm's Last Stand</h1>
+  <span style="font-family:'Crimson Text',serif;font-size:.72rem;color:var(--parchment-dark);font-style:italic;opacity:.75;white-space:nowrap;">Made by Darius</span>
   <div class="stat"><span>❤️</span><span class="v" id="sl">20</span><span class="l">Lives</span></div>
   <div class="stat"><span>💰</span><span class="v" id="sg">150</span><span class="l">Gold</span></div>
   <div class="stat"><span>💀</span><span class="v" id="sk">0</span><span class="l">Kills</span></div>
   <div class="stat"><span>🌊</span><span class="v" id="sw">0/50</span><span class="l">Wave</span></div>
   <div class="stat"><span>🚪</span><span class="v" id="se">1</span><span class="l">Entries</span></div>
+  <div class="stat"><span>⛏</span><span class="v" id="sm">0</span><span class="l">Mine💰</span></div>
+  <div class="stat"><span>🏗</span><span class="v" id="mc2">0/5</span><span class="l">Mines</span></div>
   <div id="rhdr">
     <div id="spd"><button class="sb" onclick="setSpd(.5)">½x</button><button class="sb on" onclick="setSpd(1)">1x</button><button class="sb" onclick="setSpd(2)">2x</button></div>
     <button class="hb" id="mb" onclick="toggleMusic()">🎵</button>
@@ -95,6 +102,7 @@ canvas{display:block;}
   <div id="cw">
     <canvas id="gc"></canvas>
     <div id="ep"><h3 id="et"></h3><p id="ed"></p><button onclick="closeEv()">Continue</button></div>
+    <div id="wave-payout"></div>
   </div>
   <div id="side">
     <div class="ps"><h3>🏰 Towers</h3><div id="shop"></div></div>
@@ -341,33 +349,37 @@ const TDEFS=[
   {id:'mage',name:'Mage',cost:100,range:3,dmg:40,fr:2000,tgt:'near',fly:true,aoe:1.2,slow:0,slowD:0,sb:1,inc:0,ir:0,upgrades:[{name:'Archmage',cost:75,dmg:70,fr:1700,range:3.5,aoe:1.5},{name:'Sorcerer',cost:130,dmg:120,fr:1400,range:4,aoe:2},{name:'Lich King',cost:200,dmg:200,fr:1100,range:4.8,aoe:2.6}]},
   {id:'ice',name:'Ice Wizard',cost:85,range:3,dmg:12,fr:1800,tgt:'near',fly:false,aoe:1.0,slow:.45,slowD:2000,sb:1,inc:0,ir:0,upgrades:[{name:'Frost Mage',cost:65,dmg:20,fr:1500,range:3.5,slow:.35,slowD:2500},{name:'Blizzard',cost:120,dmg:35,fr:1200,range:4,slow:.25,slowD:3200,aoe:1.6},{name:'Winter King',cost:180,dmg:65,fr:900,range:5.2,slow:.15,slowD:4200,aoe:2.8}]},
   {id:'catapult',name:'Catapult',cost:130,range:4,dmg:90,fr:3500,tgt:'most',fly:false,aoe:1.8,slow:0,slowD:0,sb:1,inc:0,ir:0,upgrades:[{name:'Ballista',cost:100,dmg:150,fr:3000,range:4.5,aoe:2},{name:'Trebuchet',cost:170,dmg:260,fr:2500,range:5.2,aoe:2.6},{name:'Siege Engine',cost:250,dmg:430,fr:2000,range:6.2,aoe:3.4}]},
-  {id:'goldmine',name:'Gold Mine',cost:120,range:0,dmg:0,fr:0,tgt:'first',fly:false,aoe:0,slow:0,slowD:0,sb:1,inc:8,ir:5000,upgrades:[{name:'Deep Mine',cost:80,inc:16,ir:4500},{name:'Gold Vein',cost:140,inc:28,ir:4000},{name:'Dragon Hoard',cost:220,inc:55,ir:3200}]},
+  {id:'goldmine',name:'Gold Mine',cost:120,range:0,dmg:0,fr:0,tgt:'first',fly:false,aoe:0,slow:0,slowD:0,sb:1,inc:0,ir:0,wavePayout:60,mineHp:200,upgrades:[{name:'Deep Mine',cost:80,wavePayout:110,mineHp:300},{name:'Gold Vein',cost:140,wavePayout:180,mineHp:450},{name:'Dragon Hoard',cost:220,wavePayout:320,mineHp:700}]},
   {id:'paladin',name:'Paladin',cost:160,range:3,dmg:60,fr:1600,tgt:'first',fly:false,aoe:0,slow:0,slowD:0,sb:3,inc:0,ir:0,upgrades:[{name:'Holy Knight',cost:110,dmg:100,fr:1300,range:3.5,sb:5},{name:'Champion',cost:180,dmg:170,fr:1000,range:4,sb:8},{name:'Divine Warden',cost:260,dmg:300,fr:750,range:4.8,sb:15}]},
 ];
 
 const EDEFS={
-  goblin:{hp:70,spd:90,rw:8,sz:11,fly:false,regen:0,spl:0,shp:0},
-  orc:{hp:220,spd:52,rw:18,sz:15,fly:false,regen:0,spl:0,shp:0},
-  skeleton:{hp:100,spd:105,rw:12,sz:11,fly:false,regen:0,spl:0,shp:0},
-  troll:{hp:600,spd:38,rw:30,sz:19,fly:false,regen:5,spl:2,shp:0},
-  dragon:{hp:1500,spd:62,rw:80,sz:22,fly:true,regen:15,spl:0,shp:0},
-  ghost:{hp:160,spd:125,rw:20,sz:12,fly:true,regen:0,spl:0,shp:0},
-  shielded_orc:{hp:280,spd:45,rw:25,sz:16,fly:false,regen:0,spl:0,shp:120},
-  regen_goblin:{hp:120,spd:95,rw:14,sz:11,fly:false,regen:8,spl:0,shp:0},
-  harpy:{hp:140,spd:140,rw:22,sz:12,fly:true,regen:0,spl:0,shp:0},
-  slime:{hp:300,spd:50,rw:20,sz:15,fly:false,regen:0,spl:3,shp:0},
-  wyvern:{hp:900,spd:75,rw:60,sz:20,fly:true,regen:12,spl:2,shp:0},
-  ogre:{hp:800,spd:35,rw:40,sz:20,fly:false,regen:0,spl:0,shp:200},
-  lich:{hp:2000,spd:55,rw:100,sz:22,fly:true,regen:20,spl:3,shp:300},
+  goblin:{hp:70,spd:90,rw:8,sz:11,fly:false,regen:0,spl:0,shp:0,mineTgt:false},
+  orc:{hp:220,spd:52,rw:18,sz:15,fly:false,regen:0,spl:0,shp:0,mineTgt:false},
+  skeleton:{hp:100,spd:105,rw:12,sz:11,fly:false,regen:0,spl:0,shp:0,mineTgt:false},
+  troll:{hp:600,spd:38,rw:30,sz:19,fly:false,regen:5,spl:2,shp:0,mineTgt:true,mineDmg:25},
+  dragon:{hp:1500,spd:62,rw:80,sz:22,fly:true,regen:15,spl:0,shp:0,mineTgt:false},
+  ghost:{hp:160,spd:125,rw:20,sz:12,fly:true,regen:0,spl:0,shp:0,mineTgt:false},
+  shielded_orc:{hp:280,spd:45,rw:25,sz:16,fly:false,regen:0,spl:0,shp:120,mineTgt:false},
+  regen_goblin:{hp:120,spd:95,rw:14,sz:11,fly:false,regen:8,spl:0,shp:0,mineTgt:false},
+  harpy:{hp:140,spd:140,rw:22,sz:12,fly:true,regen:0,spl:0,shp:0,mineTgt:false},
+  slime:{hp:300,spd:50,rw:20,sz:15,fly:false,regen:0,spl:3,shp:0,mineTgt:false},
+  wyvern:{hp:900,spd:75,rw:60,sz:20,fly:true,regen:12,spl:2,shp:0,mineTgt:false},
+  ogre:{hp:800,spd:35,rw:40,sz:20,fly:false,regen:0,spl:0,shp:200,mineTgt:true,mineDmg:40},
+  lich:{hp:2000,spd:55,rw:100,sz:22,fly:true,regen:20,spl:3,shp:300,mineTgt:true,mineDmg:60},
 };
+// Speed bonus per 5-wave milestone (8% per tier)
+function enemySpeedBonus(waveIdx){return 1 + Math.floor(waveIdx/5)*.08;}
 
 const MAPS=[{
   name:'Verdant Pass',bg:['#2a4018','#344e20','#223814'],grass:'rgba(50,110,25,.55)',leaf:'#2a6020',leafL:'#3a8030',
-  wps:[[[0,3],[3,3],[3,8],[7,8],[7,3],[13,3],[13,9],[17,9],[17,5],[17,5]],[[0,10],[4,10],[4,6],[8,6],[8,10],[14,10],[14,6],[17,6],[17,9]],[[0,1],[3,1],[3,5],[6,5],[6,1],[11,1],[11,7],[15,7],[15,2],[17,2]],[[0,11],[5,11],[5,7],[9,7],[9,11],[14,11],[14,7],[17,7],[17,9]],[[0,6],[4,6],[4,11],[8,11],[8,6],[12,6],[12,10],[16,10],[16,5],[17,5]]],
+  freeMines:[[2,6],[11,6]],
+  wps:[[[0,3],[3,3],[3,8],[7,8],[7,3],[13,3],[13,9],[17,9],[17,5]],[[0,0],[5,0],[5,4],[9,4],[9,0],[13,0],[13,3],[13,9],[17,9],[17,5]],[[0,11],[4,11],[4,8],[7,8],[7,3],[13,3],[13,9],[17,9],[17,5]],[[0,6],[2,6],[2,1],[7,1],[7,3],[13,3],[13,9],[17,9],[17,5]],[[0,9],[5,9],[5,11],[9,11],[9,9],[13,9],[17,9],[17,5]]],
   dec:[{c:1,r:0,t:'tree',s:16},{c:5,r:1,t:'tree',s:14},{c:9,r:0,t:'tree',s:18},{c:15,r:1,t:'tree',s:15},{c:1,r:5,t:'tree',s:16},{c:5,r:6,t:'bush',s:9},{c:9,r:5,t:'rock',s:8},{c:15,r:4,t:'tree',s:14},{c:2,r:10,t:'tree',s:14},{c:6,r:11,t:'bush',s:10},{c:11,r:10,t:'rock',s:9},{c:16,r:11,t:'tree',s:15},{c:3,r:2,t:'rock',s:7},{c:8,r:2,t:'bush',s:8},{c:14,r:2,t:'rock',s:8},{c:1,r:7,t:'rock',s:9},{c:10,r:7,t:'tree',s:13}]
 },{
   name:'Ironpeak Crossing',bg:['#342e24','#3e3828','#28221a'],grass:'rgba(70,60,30,.4)',leaf:'#4a4828',leafL:'#6a6838',
-  wps:[[[0,5],[3,5],[3,2],[8,2],[8,8],[12,8],[12,3],[16,3],[16,9],[17,9]],[[0,11],[4,11],[4,7],[8,7],[8,11],[12,11],[12,7],[15,7],[15,11]],[[0,1],[2,1],[2,4],[7,4],[7,1],[11,1],[11,5],[15,5],[15,1],[17,1]],[[0,9],[3,9],[3,12],[7,12],[7,9],[11,9],[11,12],[15,12],[15,9]],[[0,3],[4,3],[4,6],[8,6],[8,3],[12,3],[12,7],[16,7],[16,3],[17,3]]],
+  freeMines:[[2,8],[14,5]],
+  wps:[[[0,5],[3,5],[3,2],[8,2],[8,8],[12,8],[12,3],[16,3],[16,9],[17,9]],[[0,10],[3,10],[3,8],[6,8],[6,11],[9,11],[9,8],[12,8],[12,3],[16,3],[16,9],[17,9]],[[0,0],[4,0],[4,2],[3,2],[8,2],[8,8],[12,8],[12,3],[16,3],[16,9],[17,9]],[[0,7],[2,7],[2,10],[5,10],[5,8],[8,8],[12,8],[12,3],[16,3],[16,9],[17,9]],[[0,2],[3,2],[8,2],[8,8],[12,8],[12,3],[16,3],[16,9],[17,9]]],
   dec:[{c:1,r:0,t:'rock',s:14},{c:5,r:0,t:'rock',s:12},{c:10,r:0,t:'rock',s:16},{c:14,r:0,t:'rock',s:13},{c:1,r:3,t:'rock',s:11},{c:6,r:3,t:'bush',s:8},{c:11,r:3,t:'rock',s:10},{c:2,r:6,t:'rock',s:9},{c:5,r:6,t:'rock',s:12},{c:9,r:6,t:'rock',s:10},{c:14,r:6,t:'rock',s:11},{c:1,r:9,t:'bush',s:8},{c:6,r:10,t:'rock',s:9},{c:10,r:9,t:'rock',s:10},{c:15,r:10,t:'rock',s:12}]
 }];
 
@@ -390,9 +402,16 @@ let gc,gctx,mapI=0,md;
 let awps=[],ptm=new Map(),grid;
 let towers=[],enemies=[],projs=[],parts=[];
 let gold=150,lives=20,kills=0,waveI=0,waveOn=false;
+function towerCost(baseCost){
+  // 30% discount only before the first wave starts
+  if(waveI===0&&!waveOn) return Math.floor(baseCost*.7);
+  return baseCost;
+}
 let wq=[],wt=0,ws=0,selT=null,lt=0,aniId=null;
 let over=false,won=false,spd=1,entries=1;
 let dragging=null,shX=0,shY=0,shD=0;
+let minePlaceMode=false,minePlaceCount=0,minePlaceTarget=0;
+let mineCap=5; // starts at 5, +4 every 10 waves
 
 // Map previews
 window.onload=()=>{[0,1].forEach(i=>{const c=document.getElementById(`pv${i}`);const x=c.getContext('2d');const m=MAPS[i];x.fillStyle=m.bg[0];x.fillRect(0,0,162,104);const sc=162/COLS,sr=104/ROWS;x.strokeStyle='#7a6040';x.lineWidth=4;x.lineCap='round';x.lineJoin='round';const wp=m.wps[0];x.beginPath();wp.forEach(([c2,r2],j)=>{j===0?x.moveTo(c2*sc+sc/2,r2*sr+sr/2):x.lineTo(c2*sc+sc/2,r2*sr+sr/2);});x.stroke();const[sc2,sr2]=wp[0],[ec2,er2]=wp[wp.length-1];x.fillStyle='#40aa40';x.beginPath();x.arc(sc2*sc+sc/2,sr2*sr+sr/2,5,0,TAU);x.fill();x.fillStyle='#aa2020';x.beginPath();x.arc(ec2*sc+sc/2,er2*sr+sr/2,5,0,TAU);x.fill();});};
@@ -401,14 +420,58 @@ function selectMap(i){mapI=i;document.getElementById('msel').style.display='none
 
 function initGame(){
   gc=document.getElementById('gc');gctx=gc.getContext('2d');
-  md=MAPS[mapI];gold=150+mapI*25;lives=20;kills=0;waveI=0;waveOn=false;entries=1;spd=1;
+  md=MAPS[mapI];gold=250;lives=20;kills=0;waveI=0;waveOn=false;entries=1;spd=1;
   towers=[];enemies=[];projs=[];parts=[];selT=null;over=false;won=false;
   document.querySelectorAll('.ov').forEach(e=>e.remove());
   const wr=document.getElementById('cw');
   const sc=Math.min(wr.clientWidth/(COLS*T),wr.clientHeight/(ROWS*T));
   gc.width=COLS*T;gc.height=ROWS*T;gc.style.width=Math.floor(COLS*T*sc)+'px';gc.style.height=Math.floor(ROWS*T*sc)+'px';
-  awps=[md.wps[0]];buildGrid();buildShop();buildWaveList();updHUD();setupEv();setSpd(1);
+  awps=[md.wps[0]];buildGrid();buildShop();buildWaveList();setSpd(1);
+  mineCap=5;minePlaceMode=false;
+  updHUD();setupEv();
+  // Start free mine placement: 2 free starter mines
+  setTimeout(()=>startMinePlacement(2,true,'⛏ Place your 2 free starter mines (click any empty tile)'),100);
   lt=performance.now();requestAnimationFrame(loop);
+}
+
+function startMinePlacement(count,isFree,caption){
+  minePlaceMode=true;minePlaceCount=0;minePlaceTarget=count;
+  const wb=document.getElementById('wb');
+  wb.textContent=`✓ Done (${count-minePlaceCount} left)`;
+  wb.disabled=false;
+  // Show placement banner
+  const el=document.getElementById('wave-payout');
+  el.textContent=caption||`⛏ Click ${count} empty tile(s) to place free mine(s)`;
+  el.classList.add('show');
+  updHUD();
+}
+
+function tryPlaceFreeMineTile(col,row){
+  if(!minePlaceMode)return false;
+  if(grid[row][col].t!=='e'){fi('Choose an empty tile!','#ff8060');return false;}
+  const def=TDEFS.find(t=>t.id==='goldmine');
+  const t={id:def.id,def,col,row,x:col*T+T/2,y:row*T+T/2,lv:0,
+    dmg:0,range:0,fr:0,ft:0,aoe:0,slow:0,slowD:0,sb:1,inc:0,ir:0,
+    wavePayout:def.wavePayout,mineHp:def.mineHp,curMineHp:def.mineHp,
+    tgt:'first',fly:false,tc:0,af:0,wp:Math.random()*TAU,free:true};
+  grid[row][col].t='t';grid[row][col].tw=t;towers.push(t);
+  spawnRing(t.x,t.y,'#f0c040',T*.8);
+  minePlaceCount++;
+  const rem=minePlaceTarget-minePlaceCount;
+  document.getElementById('wb').textContent=`✓ Done (${rem} left)`;
+  const el=document.getElementById('wave-payout');
+  el.textContent=`⛏ ${rem} mine placement(s) remaining`;
+  if(rem<=0)endMinePlacement();
+  updHUD();
+  return true;
+}
+
+function endMinePlacement(){
+  minePlaceMode=false;minePlaceCount=0;minePlaceTarget=0;
+  document.getElementById('wave-payout').classList.remove('show');
+  document.getElementById('wb').textContent='▶ Wave';
+  document.getElementById('wb').disabled=false;
+  updHUD();
 }
 
 function buildGrid(){
@@ -420,9 +483,16 @@ function buildGrid(){
 
 function unlockE(){
   if(entries>=md.wps.length)return;
-  awps.push(md.wps[entries]);entries++;
-  towers=towers.filter(t=>{if(ptm.has(`${t.col},${t.row}`)){gold+=Math.floor(t.tc*.7);spawnGB(t.x,t.y);return false;}return true;});
-  buildGrid();updHUD();showEP(`🚪 New Entry Point!`,`Enemy forces found a new route! Entry ${entries} now active. Towers on the new path were refunded 70%.`);
+  const newWps=md.wps[entries];
+  awps.push(newWps);entries++;
+  // Refund any towers that now sit on the new path segment
+  buildGrid(); // rebuild first so ptm is up to date
+  const toRemove=[];
+  towers.forEach(t=>{if(ptm.has(`${t.col},${t.row}`))toRemove.push(t);});
+  toRemove.forEach(t=>{gold+=Math.floor(t.tc*.7);spawnGB(t.x,t.y);towers=towers.filter(x=>x!==t);grid[t.row][t.col].t='e';grid[t.row][t.col].tw=null;});
+  buildGrid();updHUD();
+  const refundNote=toRemove.length>0?` ${toRemove.length} tower(s) on the new route were refunded.`:'';
+  showEP(`🚪 New Entry Point!`,`Enemy forces broke through a new route which merges into the main path!${refundNote} Entry ${entries} now active.`);
 }
 
 function buildShop(){
@@ -432,8 +502,12 @@ function buildShop(){
     const pc=document.createElement('canvas');pc.width=36;pc.height=36;
     const px=pc.getContext('2d');drawTower(px,def.id,18,24,10,0,0,0);
     const fly=def.fly?'<span class="tt2">✈ anti-air</span>':'';
+    const mineTag=def.wavePayout?`<span class="tt2">💰${def.wavePayout}/wave</span>`:'';
     card.appendChild(pc);
-    const info=document.createElement('div');info.className='ti';info.innerHTML=`<span class="tn">${def.name}${fly}</span><span class="tco">💰${def.cost}</span>`;
+    const info=document.createElement('div');info.className='ti';
+    const dispCost=towerCost(def.cost);
+    const costStr=dispCost<def.cost?`<span style="color:#70e870">💰${dispCost}</span> <span style="text-decoration:line-through;opacity:.5;font-size:.58rem">💰${def.cost}</span>`:`💰${def.cost}`;
+    info.innerHTML=`<span class="tn">${def.name}${fly}${mineTag}</span><span class="tco">${costStr}</span>`;
     card.appendChild(info);card.draggable=true;
     card.addEventListener('dragstart',e=>{dragging=def.id;card.classList.add('dragging');});
     card.addEventListener('dragend',()=>{card.classList.remove('dragging');dragging=null;});
@@ -448,7 +522,8 @@ function setupEv(){
 
 function onDrop(e){
   e.preventDefault();if(!dragging)return;
-  const def=TDEFS.find(t=>t.id===dragging);if(!def||gold<def.cost){fi('Not enough gold!','#ff6060');return;}
+  const def=TDEFS.find(t=>t.id===dragging);if(!def||gold<towerCost(def.cost)){fi('Not enough gold!','#ff6060');return;}
+  if(def.id==='goldmine'&&towers.filter(t=>t.id==='goldmine').length>=mineCap){fi(`Mine cap reached! (${mineCap} max, +2 every 10 waves)`,'#ff8030');return;}
   const rect=gc.getBoundingClientRect();
   const col=Math.floor((e.clientX-rect.left)/(rect.width/COLS));
   const row=Math.floor((e.clientY-rect.top)/(rect.height/ROWS));
@@ -461,17 +536,22 @@ function onClick(e){
   const col=Math.floor((e.clientX-rect.left)/(rect.width/COLS));
   const row=Math.floor((e.clientY-rect.top)/(rect.height/ROWS));
   if(col<0||col>=COLS||row<0||row>=ROWS)return;
+  // Mine placement mode intercepts clicks on empty tiles
+  if(minePlaceMode){tryPlaceFreeMineTile(col,row);return;}
   const cell=grid[row][col];
   if(cell.t==='t'&&cell.tw){selT=cell.tw;showTI(cell.tw);}
   else{selT=null;document.getElementById('ih').innerHTML='<em style="color:#3a2a0a">Drag a tower onto a green tile.</em>';}
 }
 
 function placeT(def,col,row){
-  gold-=def.cost;
+  const cost=towerCost(def.cost);
+  gold-=cost;
   const t={id:def.id,def,col,row,x:col*T+T/2,y:row*T+T/2,lv:0,
     dmg:def.dmg,range:def.range,fr:def.fr,ft:0,aoe:def.aoe,
-    slow:def.slow,slowD:def.slowD,sb:def.sb,inc:def.inc,ir:def.ir,it:0,
-    tgt:def.tgt,fly:def.fly,tc:def.cost,af:0,wp:Math.random()*TAU};
+    slow:def.slow,slowD:def.slowD,sb:def.sb,inc:0,ir:0,
+    wavePayout:def.wavePayout||0,
+    mineHp:def.mineHp||0,curMineHp:def.mineHp||0,
+    tgt:def.tgt,fly:def.fly,tc:cost,af:0,wp:Math.random()*TAU};
   grid[row][col].t='t';grid[row][col].tw=t;towers.push(t);
   spawnRing(t.x,t.y,'#f0c040',T*.6);updHUD();selT=t;showTI(t);
 }
@@ -481,7 +561,7 @@ function showTI(t){
   const nu=t.lv<3?t.def.upgrades[t.lv]:null;const sv=Math.floor(t.tc*.6);
   let h=`<div class="inm">${t.def.name} <span style="color:var(--gold-dark);font-size:.7rem">[${ln}]</span></div>`;
   if(t.id!=='goldmine'){h+=`<div class="ist"><span>Damage</span><span>${t.dmg}</span></div><div class="ist"><span>Range</span><span>${t.range.toFixed(1)}</span></div><div class="ist"><span>Rate</span><span>${(1000/t.fr).toFixed(1)}/s</span></div>`;if(t.slow)h+=`<div class="ist"><span>Slow</span><span>${Math.round((1-t.slow)*100)}%</span></div>`;if(t.def.sb>1)h+=`<div class="ist"><span>Shield Dmg</span><span>${t.sb}x</span></div>`;if(t.fly)h+=`<div style="color:#70a0d0;font-size:.68rem">✈ Hits flying</div>`;}
-  else{h+=`<div class="ist"><span>Income</span><span>💰${t.inc}/${(t.ir/1000).toFixed(1)}s</span></div>`;}
+  else{h+=`<div class="ist"><span>Wave Payout</span><span>💰${t.wavePayout}</span></div>`;if(t.mineHp>0)h+=`<div class="ist"><span>Mine HP</span><span style="color:${t.curMineHp>t.mineHp*.5?'#70e870':'#e87070'}">${Math.ceil(t.curMineHp)}/${t.mineHp}</span></div>`;}
   if(nu)h+=`<button class="ub" id="ub" onclick="upT()" ${gold<nu.cost?'disabled':''}>⬆ ${nu.name} (💰${nu.cost})</button>`;
   else h+=`<div style="font-size:.68rem;color:var(--gold);margin-top:4px">✦ Fully Upgraded</div>`;
   h+=`<button class="sb2" onclick="sellT()">💰 Sell (${sv}g)</button>`;
@@ -491,7 +571,7 @@ function showTI(t){
 function upT(){
   if(!selT||selT.lv>=3)return;const u=selT.def.upgrades[selT.lv];if(gold<u.cost)return;
   gold-=u.cost;selT.tc+=u.cost;selT.lv++;const t=selT;
-  ['dmg','fr','range','aoe','slow','slowD','inc','ir','sb'].forEach(k=>{if(u[k]!==undefined)t[k]=u[k];});
+  ['dmg','fr','range','aoe','slow','slowD','inc','ir','sb','wavePayout','mineHp'].forEach(k=>{if(u[k]!==undefined)t[k]=u[k];});if(u.mineHp)t.curMineHp=u.mineHp;
   spawnRing(t.x,t.y,'#f0c040',T*.8);spawnTxt(t.x,t.y-20,'UPGRADED!','#f0c040',13);updHUD();showTI(t);
 }
 
@@ -535,18 +615,57 @@ function buildWQ(i){
 function startWave(){
   if(waveOn||waveI>=50||over)return;
   if(waveI>0&&waveI%10===0&&entries<md.wps.length){unlockE();return;}
-  wq=buildWQ(waveI);waveOn=true;wt=0;ws=0;document.getElementById('wb').disabled=true;updWL();
+  // Check mine placement phase
+  if(minePlaceMode){endMinePlacement();return;}
+  wq=buildWQ(waveI);waveOn=true;wt=0;ws=0;
+  buildShop(); // remove pre-wave discount from shop display
+  document.getElementById('wb').disabled=true;updWL();
 }
 
 function updWS(dt){
   if(!waveOn)return;wt+=dt;
   while(ws<wq.length&&wt>=wq[ws].sa){const en=wq[ws];spawnE(en.ty,Math.floor(Math.random()*entries),en.hm||1);ws++;}
-  if(ws>=wq.length&&enemies.length===0){waveOn=false;waveI++;wt=0;ws=0;updWL();if(waveI>=50){won=true;showEnd(true);}else{document.getElementById('wb').disabled=false;updHUD();}}
+  if(ws>=wq.length&&enemies.length===0){
+    waveOn=false;
+    // Gold mine wave payout
+    let payout=0;
+    towers.forEach(t=>{if(t.id==='goldmine'&&t.curMineHp>0)payout+=t.wavePayout;});
+    if(payout>0){
+      gold+=payout;
+      const el=document.getElementById('wave-payout');
+      el.textContent=`⛏ Mine payout: +💰${payout}`;
+      el.classList.add('show');
+      setTimeout(()=>el.classList.remove('show'),2200);
+      spawnTxt(gc.width/2,gc.height/2-30,`+💰${payout} mine payout`,'#f0c040',15);
+    }
+    waveI++;wt=0;ws=0;updWL();
+    buildShop();
+    if(waveI>=50){won=true;showEnd(true);return;}
+    // Every 10 waves: increase mine cap by 4 and trigger placement phase
+    if(waveI%10===0&&waveI<50){
+      mineCap+=2;
+      const newSlots=2;
+      document.getElementById('wb').disabled=false;
+      updHUD();
+      setTimeout(()=>{
+        showEP(`⛏ Mine Cap Increased!`,`Your mining operations can now support ${mineCap} gold mines (+2 slots). You may now place up to ${newSlots} new mines before the next wave.`);
+      },600);
+      // placement phase triggered when popup is closed
+      window._pendingMinePlacement=newSlots;
+      return;
+    }
+    document.getElementById('wb').disabled=false;updHUD();
+  }
 }
 
 function spawnE(type,si=0,hm=1){
   const def=EDEFS[type],wps=awps[si]||awps[0],[sc,sr]=wps[0];
-  enemies.push({type,def,si,wps,x:sc*T+T/2,y:sr*T+T/2,hp:def.hp*hm,mhp:def.hp*hm,shp:def.shp,mshp:def.shp,spd:def.spd,bspd:def.spd,rw:def.rw,sz:def.sz,fly:def.fly,regen:def.regen,spl:def.spl,wi:1,su:0,sf:1,dead:false,esc:false,dt:0,rt:0});
+  const spdBonus=enemySpeedBonus(waveI);
+  const spd=def.spd*spdBonus;
+  // Mine-targeting enemies: pick a random mine as target if available
+  let mineTarget=null;
+  if(def.mineTgt){const mines=towers.filter(t=>t.id==='goldmine'&&t.curMineHp>0);if(mines.length)mineTarget=mines[Math.floor(Math.random()*mines.length)];}
+  enemies.push({type,def,si,wps,x:sc*T+T/2,y:sr*T+T/2,hp:def.hp*hm,mhp:def.hp*hm,shp:def.shp,mshp:def.shp,spd,bspd:spd,rw:def.rw,sz:def.sz,fly:def.fly,regen:def.regen,spl:def.spl,wi:1,su:0,sf:1,dead:false,esc:false,dt:0,rt:0,mineTarget,mineAttackTimer:0});
 }
 
 function moveE(dt){
@@ -555,6 +674,42 @@ function moveE(dt){
     if(e.dead||e.esc)return;
     if(e.regen>0){e.rt+=dt;if(e.rt>=1000){e.rt-=1000;e.hp=Math.min(e.mhp,e.hp+e.regen);}}
     e.spd=Date.now()<e.su?e.bspd*e.sf:e.bspd;
+
+    // Mine-targeting: if mine is alive, detour toward it and attack
+    if(e.mineTarget){
+      if(e.mineTarget.curMineHp<=0||!towers.includes(e.mineTarget)){
+        // mine destroyed — resume normal path
+        e.mineTarget=null;
+      } else {
+        const mt=e.mineTarget;
+        const dx=mt.x-e.x,dy=mt.y-e.y,d=Math.sqrt(dx*dx+dy*dy);
+        const step=e.spd*s;
+        if(d<=step+4){
+          // Attack the mine
+          e.mineAttackTimer+=dt;
+          if(e.mineAttackTimer>=800){
+            e.mineAttackTimer=0;
+            mt.curMineHp-=e.def.mineDmg||20;
+            spawnTxt(mt.x,mt.y-20,`-${e.def.mineDmg||20}`,'#ff4040',11);
+            spawnExp(mt.x,mt.y,'#ff6020',12);
+            if(mt.curMineHp<=0){
+              mt.curMineHp=0;
+              // Destroy the mine
+              grid[mt.row][mt.col].t='e';grid[mt.row][mt.col].tw=null;
+              towers=towers.filter(t=>t!==mt);
+              if(selT===mt){selT=null;document.getElementById('ih').innerHTML='<em style="color:#aa3030">⚒ Mine destroyed!</em>';}
+              spawnExp(mt.x,mt.y,'#ff4020',40);spawnTxt(mt.x,mt.y-30,'MINE DESTROYED!','#ff4040',14);
+              e.mineTarget=null;
+            }
+          }
+        } else {
+          // Move toward mine
+          e.x+=dx/d*step;e.y+=dy/d*step;
+        }
+        return; // skip normal path movement while targeting mine
+      }
+    }
+
     let rem=e.spd*s;const wps=e.wps;
     while(rem>0&&e.wi<wps.length){const[wc,wr]=wps[e.wi];const tx=wc*T+T/2,ty=wr*T+T/2,dx=tx-e.x,dy=ty-e.y,d=Math.sqrt(dx*dx+dy*dy);if(d<=rem){e.x=tx;e.y=ty;e.dt+=d;rem-=d;e.wi++;}else{const r=rem/d;e.x+=dx*r;e.y+=dy*r;e.dt+=rem;rem=0;}}
     if(e.wi>=wps.length){e.esc=true;lives--;updHUD();if(lives<=0){over=true;showEnd(false);}}
@@ -565,7 +720,7 @@ function moveE(dt){
 function updT(dt){
   towers.forEach(t=>{
     t.af=Math.max(0,t.af-dt/300);
-    if(t.id==='goldmine'){t.it+=dt;if(t.it>=t.ir){t.it-=t.ir;gold+=t.inc;updHUD();spawnGB(t.x,t.y);}return;}
+    if(t.id==='goldmine') return; // goldmine pays out at wave end only
     t.ft+=dt;if(t.ft<t.fr)return;
     const tg=findTgt(t);if(!tg)return;t.ft=0;t.af=1;fireP(t,tg);
   });
@@ -612,7 +767,7 @@ function dmgE(e,t){
   e.hp-=t.dmg;
   if(t.slow&&t.slowD){e.su=Date.now()+t.slowD;e.sf=t.slow;}
   if(e.hp<=0){
-    e.dead=true;gold+=e.rw;kills++;updHUD();spawnGB(e.x,e.y);spawnExp(e.x,e.y,'#ff6040',20);
+    e.dead=true;kills++;updHUD();spawnExp(e.x,e.y,'#ff6040',20);
     shX+=(Math.random()-.5)*6;shY+=(Math.random()-.5)*6;shD=.85;
     const st=SPLITS[e.type];if(e.spl>0&&st){for(let i=0;i<e.spl;i++){spawnE(st,e.si,1);const ne=enemies[enemies.length-1];if(ne){ne.x=e.x+(Math.random()-.5)*16;ne.y=e.y+(Math.random()-.5)*16;ne.wi=e.wi;ne.dt=e.dt;ne.hp*=.6;ne.mhp*=.6;ne.rw=Math.floor(e.rw/e.spl);}}}
   }
@@ -642,14 +797,28 @@ function drawPt(ctx,p){
 function updHUD(){
   document.getElementById('sl').textContent=lives;document.getElementById('sg').textContent=gold;
   document.getElementById('sk').textContent=kills;document.getElementById('sw').textContent=`${waveI}/50`;document.getElementById('se').textContent=entries;
-  document.querySelectorAll('.tc').forEach(c=>{const d=TDEFS.find(t=>t.id===c.dataset.id);c.classList.toggle('g',gold<d.cost);});
+  const mines=towers.filter(t=>t.id==='goldmine');
+  const minePayout=mines.filter(t=>t.curMineHp>0).reduce((s,t)=>s+t.wavePayout,0);
+  document.getElementById('sm').textContent=minePayout;
+  document.getElementById('mc2').textContent=`${mines.length}/${mineCap}`;
+  document.querySelectorAll('.tc').forEach(c=>{const d=TDEFS.find(t=>t.id===c.dataset.id);c.classList.toggle('g',gold<towerCost(d.cost));});
   if(selT){const b=document.getElementById('ub');if(b){const u=selT.def.upgrades[selT.lv];if(u)b.disabled=gold<u.cost;}}
 }
 
 function fi(m,c){document.getElementById('ih').innerHTML=`<span style="color:${c}">${m}</span>`;}
 function setSpd(s){spd=s;document.querySelectorAll('#spd .sb').forEach(b=>{const bv=b.textContent==='½x'?.5:parseFloat(b.textContent);b.classList.toggle('on',bv===s);});}
 function showEP(t,d){document.getElementById('et').textContent=t;document.getElementById('ed').textContent=d;document.getElementById('ep').style.display='block';}
-function closeEv(){document.getElementById('ep').style.display='none';wq=buildWQ(waveI);waveOn=true;wt=0;ws=0;document.getElementById('wb').disabled=true;updWL();}
+function closeEv(){
+  document.getElementById('ep').style.display='none';
+  // If there's a pending mine placement phase (from mine cap increase), start it
+  if(window._pendingMinePlacement&&window._pendingMinePlacement>0){
+    const n=window._pendingMinePlacement;window._pendingMinePlacement=0;
+    startMinePlacement(n,true,`⛏ Mine cap +2! Place up to ${n} new mines (click empty tiles)`);
+    return;
+  }
+  // Otherwise this was an entry-point popup — start the wave
+  wq=buildWQ(waveI);waveOn=true;wt=0;ws=0;document.getElementById('wb').disabled=true;updWL();
+}
 
 // ─── DRAW ─────────────────────────────────────────────
 function draw(tm){
@@ -671,7 +840,12 @@ function draw(tm){
     if(si===0)gctx.fillText('🏰',ec*T+T/2,er*T+T/2);
   });
 
-  // Grid
+  // Grid — highlight placeable tiles green during mine placement mode
+  if(minePlaceMode){
+    for(let r=0;r<ROWS;r++)for(let co=0;co<COLS;co++){
+      if(grid[r][co].t==='e'){gctx.fillStyle='rgba(80,200,80,.12)';gctx.fillRect(co*T,r*T,T,T);}
+    }
+  }
   gctx.strokeStyle='rgba(255,255,255,.018)';gctx.lineWidth=.5;
   for(let r=0;r<=ROWS;r++){gctx.beginPath();gctx.moveTo(0,r*T);gctx.lineTo(gc.width,r*T);gctx.stroke();}
   for(let c=0;c<=COLS;c++){gctx.beginPath();gctx.moveTo(c*T,0);gctx.lineTo(c*T,gc.height);gctx.stroke();}
@@ -686,6 +860,24 @@ function draw(tm){
   towers.forEach(t=>{
     drawTower(gctx,t.id,t.x,t.y+T*.08,T*.3,tm+(t.wp*1000),t.af,t.lv);
     if(selT===t){gctx.strokeStyle='#f0c040';gctx.lineWidth=2;gctx.strokeRect(t.col*T+1,t.row*T+1,T-2,T-2);}
+    // Mine HP bar
+    if(t.id==='goldmine'&&t.mineHp>0){
+      const mx=t.col*T,my=t.row*T,mw=T,mh=4;
+      const hr=t.curMineHp/t.mineHp;
+      gctx.fillStyle='#2a0808';gctx.fillRect(mx+2,my+T-7,mw-4,mh);
+      gctx.fillStyle=hr>0.5?'#c06020':hr>0.25?'#c04010':'#ff2000';
+      gctx.fillRect(mx+2,my+T-7,(mw-4)*hr,mh);
+      gctx.strokeStyle='rgba(0,0,0,.4)';gctx.lineWidth=.5;gctx.strokeRect(mx+2,my+T-7,mw-4,mh);
+      // Warn if mine is being targeted
+      const targeted=enemies.some(e=>e.mineTarget===t);
+      if(targeted){
+        gctx.strokeStyle=`rgba(255,60,0,${.5+.5*Math.sin(tm/180)})`;
+        gctx.lineWidth=2;gctx.strokeRect(t.col*T+1,t.row*T+1,T-2,T-2);
+        gctx.font='11px serif';gctx.textAlign='center';gctx.textBaseline='middle';
+        gctx.fillStyle=`rgba(255,60,0,${.7+.3*Math.sin(tm/180)})`;
+        gctx.fillText('⚠',t.x,t.row*T+8);
+      }
+    }
   });
 
   // Projectile trails
